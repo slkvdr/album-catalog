@@ -7,7 +7,7 @@
   <script>try{document.documentElement.dataset.theme=localStorage.getItem("loop-theme")||"dark"}catch(e){}</script>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css?v=10">
-  <script src="script.js?v=10" defer></script>
+  <script type="module" src="js/main.js?v=11"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">К содержимому</a>
@@ -52,7 +52,7 @@
       </section>
       <section class="contact-card" aria-labelledby="form-title">
         <h2 id="form-title">Напишите нам</h2>
-        <form class="contact-form" id="contact-form" action="#" novalidate>
+        <form class="contact-form" id="contact-form" novalidate>
           <div class="field">
             <label for="name">Имя</label>
             <input type="text" id="name" name="name" autocomplete="name" aria-describedby="name-error">

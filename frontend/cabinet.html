@@ -7,7 +7,7 @@
   <script>try{document.documentElement.dataset.theme=localStorage.getItem("loop-theme")||"dark"}catch(e){}</script>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css?v=10">
-  <script src="script.js?v=10" defer></script>
+  <script type="module" src="js/main.js?v=11"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">К содержимому</a>
@@ -33,7 +33,7 @@
         <div class="account-text">
           <p class="account-name" id="user-name"></p>
           <p id="user-email"></p>
-          <p class="account-since" id="user-since"></p>
+          <p id="user-since"></p>
         </div>
         <a class="button" href="listen-later.html">Мой список</a>
         <button type="button" class="button-secondary" id="logout-button">Выйти</button>

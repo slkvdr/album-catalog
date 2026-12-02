@@ -76,7 +76,9 @@ docker compose up -d --build
 | DOMAIN | адрес сайта для Caddy (только в `.env` для compose) |
 
 ## Структура
-- `frontend/` — страницы, `style.css`, `script.js`, папка `img/`
+- `frontend/` — страницы, `style.css`, папка `img/` и папка `js/` с модулями скриптов (подключаются как ES-модули через `js/main.js`):
+  `main.js` — точка входа, `state.js` — общее состояние, `api.js` — запросы к серверу, `utils.js` и `ui.js` — общие функции и элементы интерфейса, `forms.js` — формы и проверка полей,
+  `home.js`, `catalog.js`, `album.js`, `reviews.js`, `itunes.js`, `my-list.js`, `cabinet.js`, `admin.js` — код отдельных страниц
 - `backend/main.py` — обработчики API, `auth.py` — пароли и сессии, `config.py` — настройки, `db.py` — схема и наполнение базы
 - `backend/albums_seed.json` — начальные данные каталога (21 альбом)
 - `Dockerfile`, `docker-compose.yml`, `Caddyfile` — развёртывание

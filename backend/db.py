@@ -83,7 +83,7 @@ FROM albums a;
 
 
 def get_db():
-    """Зависимость FastAPI: своё подключение на каждый запрос."""
+    """Зависимость FastAPI: своё подключение на каждый запрос"""
     connection = sqlite3.connect(DB_PATH, check_same_thread=False)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
@@ -96,8 +96,7 @@ def get_db():
 
 
 def _upgrade(connection) -> int:
-    """Создаёт схему; базу старой версии переносит без потери данных (до версии 2 статус был обязательным).
-    Возвращает версию, в которой была база до запуска."""
+    """Создаёт схему; базу старой версии переносит без потери данных. Возвращает версию, в которой была база до запуска."""
     (version,) = connection.execute("PRAGMA user_version").fetchone()
     albums_exist = connection.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'albums'").fetchone()
     if albums_exist and "tracks" not in [row[1] for row in connection.execute("PRAGMA table_info(albums)")]:

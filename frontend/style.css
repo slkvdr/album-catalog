@@ -1,4 +1,4 @@
-/* ---------- Переменные и темы ---------- */
+/* Переменные и темы */
 :root {
   color-scheme: light;
   --bg: #f2f3f5;
@@ -57,7 +57,7 @@
   --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23e8ebf0' stroke-width='2'/%3E%3C/svg%3E");
 }
 
-/* ---------- Основа ---------- */
+/* Основа */
 *, *::before, *::after { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 body {
@@ -91,7 +91,7 @@ a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible
 .section-note { margin: -.25rem 0 0; color: var(--muted); }
 .status { color: var(--muted); }
 
-/* ---------- Шапка и подвал ---------- */
+/*Шапка и подвал */
 .site-header, .site-footer { background: var(--chrome); color: #e8ebf0; }
 .site-header :focus-visible, .site-footer :focus-visible { outline-color: #c4b0ff; }
 .site-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1.5rem; padding: .65rem 1.25rem; border-bottom: 1px solid rgba(255, 255, 255, .08); }
@@ -117,7 +117,7 @@ a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible
 .footer-bottom p { margin: 0; }
 @media (max-width: 760px) { .footer-inner { grid-template-columns: 1fr; } }
 
-/* ---------- Кнопки ---------- */
+/* Кнопки */
 .button, button {
   display: inline-block;
   padding: .6rem 1.15rem;
@@ -154,7 +154,7 @@ a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible
 .genre-list .status { padding: .4rem .7rem; }
 .chip[aria-pressed="true"], .chip[aria-pressed="true"]:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent-text); box-shadow: inset 0 0 0 1px var(--accent); filter: none; }
 
-/* ---------- Формы ---------- */
+/* Формы */
 label { display: flex; flex-direction: column; gap: .3rem; font-weight: 600; }
 select, input[type="text"], input[type="email"], input[type="password"], input[type="search"], input[type="number"], textarea {
   padding: .55rem .8rem;
@@ -177,7 +177,7 @@ select { appearance: none; padding-right: 2.4rem; background: var(--field-bg) va
 .auth-form, .contact-form { display: flex; flex-direction: column; gap: 1rem; }
 .auth-form button, .contact-form button { align-self: flex-start; }
 
-/* ---------- Главная ---------- */
+/* Главная */
 .hero {
   display: grid;
   grid-template-columns: 1.25fr .75fr;
@@ -237,7 +237,7 @@ select { appearance: none; padding-right: 2.4rem; background: var(--field-bg) va
   .surprise-cover { width: 100px; height: 100px; }
 }
 
-/* ---------- Карточки альбомов ---------- */
+/* Карточки альбомов */
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 1.5rem 1rem; margin: 1rem 0 0; padding: 0; list-style: none; }
 .card a { position: relative; display: block; color: inherit; text-decoration: none; }
 .card img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; box-shadow: 0 0 0 1px rgba(128, 128, 128, .25); transition: box-shadow .15s, transform .15s; }
@@ -248,7 +248,7 @@ select { appearance: none; padding-right: 2.4rem; background: var(--field-bg) va
 .card-rating { position: absolute; top: .45rem; left: .45rem; padding: .1rem .45rem; background: rgba(10, 12, 16, .82); color: #f5b942; border-radius: 4px; font-size: .8rem; font-weight: 700; line-height: 1.5; }
 .card-badge { position: absolute; top: 0; right: .6rem; width: 1.1rem; height: 1.7rem; background: var(--accent); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%); }
 
-/* ---------- Каталог ---------- */
+/* Каталог */
 .filters { display: grid; gap: 1rem; padding: 1rem; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
 .search { display: flex; gap: .5rem; }
 .search input[type="search"] {
@@ -271,7 +271,7 @@ select { appearance: none; padding-right: 2.4rem; background: var(--field-bg) va
 .empty { margin-top: 1.5rem; padding: 1.5rem; border: 2px dashed var(--line); border-radius: 12px; }
 .empty p { margin: 0 0 1rem; }
 
-/* ---------- Страница альбома ---------- */
+/* Страница альбома */
 .album-top {
   display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1.5rem 2rem; padding: 1.5rem;
   background: radial-gradient(circle at 12% 0%, rgba(169, 139, 255, .16), transparent 50%), var(--surface);
@@ -362,7 +362,7 @@ dd { margin: 0; }
 .review-meta strong { color: var(--ink); }
 .form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
 
-/* ---------- Мой список ---------- */
+/* Мой список */
 .list-tabs { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; margin-bottom: 1.25rem; border-bottom: 1px solid var(--line); }
 .list-tab { display: inline-flex; align-items: center; gap: .5rem; margin-bottom: -1px; padding: .7rem 0 .65rem; background: none; color: var(--muted); border-bottom: 2px solid transparent; border-radius: 0; font-weight: 600; }
 .list-tab:hover { background: none; color: var(--ink); }
@@ -427,7 +427,7 @@ dd { margin: 0; }
 .review-actions .link-button { font-size: .9rem; }
 #review-open { margin-bottom: 1rem; }
 
-/* ---------- Контакты ---------- */
+/* Контакты */
 address { font-style: normal; }
 .lead { margin: 0 0 1.5rem; color: var(--muted); font-size: 1.05rem; }
 .contacts-grid, .admin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.25rem; align-items: start; }
@@ -438,13 +438,13 @@ address { font-style: normal; }
 .contact-list dd { font-size: 1.05rem; }
 .socials { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; }
 
-/* ---------- Вкладки ---------- */
+/* Вкладки */
 .tabs { display: flex; gap: 1.5rem; margin: 0 0 1.5rem; border-bottom: 1px solid var(--line); }
 .tabs .tab { margin-bottom: -1px; padding: .85rem 0 .75rem; background: none; color: var(--muted); border-bottom: 2px solid transparent; border-radius: 0; font-weight: 600; }
 .tabs .tab:hover { background: none; color: var(--ink); }
 .tabs .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
 
-/* ---------- Вход и регистрация ---------- */
+/* Вход и регистрация */
 .auth-page { max-width: 30rem; margin: 1rem auto 0; }
 .auth-page h1, .auth-page .lead { text-align: center; }
 .auth-page .lead { margin-bottom: 1.5rem; }
@@ -452,7 +452,7 @@ address { font-style: normal; }
 .auth-card .tabs .tab { flex: 1; text-align: center; }
 .auth-card .auth-form button[type="submit"] { align-self: stretch; padding: .75rem 1.15rem; }
 
-/* ---------- Кабинет ---------- */
+/* Кабинет */
 .cabinet { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 1.5rem 2rem; align-items: start; }
 .account-card { display: flex; flex-direction: column; gap: 1rem; padding: 1.5rem; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
 .account-card .button, .account-card button { width: 100%; text-align: center; }
@@ -473,7 +473,7 @@ address { font-style: normal; }
 .stat-name { margin: .25rem 0 0; color: var(--muted); font-size: .9rem; }
 @media (max-width: 860px) { .cabinet { grid-template-columns: 1fr; } }
 
-/* ---------- Управление каталогом ---------- */
+/* Управление каталогом */
 .admin-list { max-height: 34rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
 .admin-row { display: flex; align-items: center; gap: .75rem; padding: .6rem 0; border-bottom: 1px solid var(--line); }
 .admin-row > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }

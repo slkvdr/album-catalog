@@ -37,7 +37,7 @@ app = FastAPI(title="LOOP", lifespan=lifespan)
 
 @app.middleware("http")
 async def revalidate_pages(request: Request, call_next):
-    """Браузер проверяет страницы, стили и скрипты при каждой загрузке, поэтому не показывает устаревшие версии."""
+    """Браузер проверяет страницы, стили и скрипты при каждой загрузке, поэтому не показывает устаревшие версии"""
     response = await call_next(request)
     if not request.url.path.startswith("/api"):
         response.headers["Cache-Control"] = "no-cache"
@@ -51,7 +51,7 @@ Admin = Annotated[sqlite3.Row, Depends(get_admin)]
 DEFAULT_COVER = "img/placeholder.svg"
 
 
-# ---------- Ошибки валидации: понятные сообщения по полям ----------
+# Ошибки валидации: понятные сообщения по полям
 
 @app.exception_handler(RequestValidationError)
 async def validation_error_handler(request: Request, exc: RequestValidationError):
@@ -63,7 +63,7 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
     return JSONResponse(status_code=422, content={"detail": "Проверьте заполненные поля", "fields": fields})
 
 
-# ---------- Модели запросов ----------
+# Модели запросов
 
 def clean_name(value: str) -> str:
     value = value.strip()
@@ -244,7 +244,7 @@ class LibraryIn(BaseModel):
 
 
 def album_json(row) -> dict:
-    """Альбом для ответа API: треклист из базы (строка JSON) превращается в список."""
+    """Альбом для ответа API: треклист из базы превращается в список"""
     album = dict(row)
     album["tracks"] = json.loads(album["tracks"]) if album["tracks"] else None
     return album
@@ -259,12 +259,12 @@ def user_json(row) -> dict:
 
 @app.get("/api/health")
 def health(db: Db):
-    """Проверка для хостинга: сервер запущен и база отвечает."""
+    """Проверка для хостинга: сервер запущен и база отвечает"""
     db.execute("SELECT 1")
     return {"status": "ok"}
 
 
-# ---------- Регистрация и вход ----------
+# Регистрация и вход 
 
 @app.post("/api/auth/register", status_code=201)
 def register(data: RegisterIn, response: Response, db: Db):
@@ -392,7 +392,7 @@ def delete_album(album_id: int, admin: Admin, db: Db):
 
 @app.get("/api/albums/{album_id}/ratings")
 def album_ratings(album_id: int, db: Db):
-    """Из чего складывается оценка альбома: итог, число оценок и их распределение."""
+    """Из чего складывается оценка альбома: итог, число оценок и их распределение"""
     album = db.execute("SELECT rating, votes, base_rating FROM album_view WHERE id = ?", (album_id,)).fetchone()
     if album is None:
         raise HTTPException(status_code=404, detail="Альбом не найден")
@@ -411,7 +411,7 @@ def album_ratings(album_id: int, db: Db):
     }
 
 
-# ---------- Рецензии: читают все, пишут вошедшие ----------
+# Рецензии: читают все, пишут вошедшие
 
 @app.get("/api/albums/{album_id}/reviews")
 def list_reviews(album_id: int, db: Db, user: OptionalUser):
@@ -456,7 +456,7 @@ def delete_review(album_id: int, user: CurrentUser, db: Db):
 
 @app.get("/api/genres")
 def list_genres(db: Db, q: str = "", limit: int = Query(default=20, ge=1, le=50)):
-    """Жанры с числом альбомов: самые частые первыми, поиск по части названия. Страница берёт их по мере надобности."""
+    """Жанры с числом альбомов: самые частые первыми, поиск по части названия. Страница берёт их по мере надобности"""
     escaped = q.strip().casefold().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     pattern = "%" + escaped + "%"
     rows = db.execute(
@@ -470,9 +470,9 @@ def list_genres(db: Db, q: str = "", limit: int = Query(default=20, ge=1, le=50)
     return {"total": total, "items": [{"genre": row["genre"], "count": row["n"]} for row in rows]}
 
 
-# ---------- Треклисты: сервер запрашивает iTunes и кэширует ответы ----------
-# Браузер посетителя обращается только к нашему сайту, поэтому его сеть или VPN на треклисты не влияют.
-# Пропускаются только два метода iTunes и только известные параметры.
+# Треклисты: сервер запрашивает iTunes и кэширует ответы
+# Браузер посетителя обращается только к нашему сайту, поэтому его сеть или VPN на треклисты не влияют
+# Пропускаются только два метода iTunes и только известные параметры
 
 ITUNES_PARAMS = {
     "search": {"term", "entity", "limit", "country", "media"},
@@ -515,7 +515,7 @@ def itunes_proxy(endpoint: Literal["search", "lookup"], request: Request, db: Db
     return Response(body, media_type="application/json")
 
 
-# ---------- Обратная связь: пишут все, читает и удаляет администратор ----------
+# Обратная связь: пишут все, читает и удаляет администратор 
 
 @app.post("/api/contact", status_code=201)
 def send_message(data: ContactIn, db: Db):
@@ -544,9 +544,9 @@ def delete_message(message_id: int, admin: Admin, db: Db):
     return Response(status_code=204)
 
 
-# ---------- Личный список, оценки и заметки (только для вошедших) ----------
-# Строка в library появляется, когда у альбома есть статус, оценка, заметка или отметка «любимое».
-# Статус пустой, если альбом только оценён и в список не добавлен.
+# Личный список, оценки и заметки (только для вошедших) 
+# Строка в library появляется, когда у альбома есть статус, оценка, заметка или отметка «любимое»
+# Статус пустой, если альбом только оценён и в список не добавлен
 
 @app.get("/api/library")
 def get_library(user: CurrentUser, db: Db):
