@@ -54,7 +54,7 @@ function initSurprise() {
 
 // Блок внизу главной: содержание зависит от того, вошёл ли пользователь и что у него в списке
 function renderCta() {
-  const entries = [...library.values()].filter(entry => entry.status && findAlbum(entry.album_id));
+  const entries = [...appState.library.values()].filter(entry => entry.status && findAlbum(entry.album_id));
   const listening = entries.filter(entry => entry.status === 'listening');
   const waiting = entries.filter(entry => entry.status === 'want');
   const best = [...appState.albums].sort((a, b) => b.rating - a.rating || a.id - b.id);

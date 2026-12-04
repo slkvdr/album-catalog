@@ -63,7 +63,7 @@ export function initMyList() {
   }
 
   function render() {
-    const items = [...library.values()].filter(inList).map(entry => ({ entry, album: findAlbum(entry.album_id) }));
+    const items = [...appState.library.values()].filter(inList).map(entry => ({ entry, album: findAlbum(entry.album_id) }));
 
     filterButtons.forEach(button => {
       const key = button.dataset.value;
