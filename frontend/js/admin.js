@@ -171,6 +171,53 @@ export function initAdmin() {
     }
   }
 
+  // Модерация рецензий: скрытая рецензия пропадает у всех, кроме автора
+  const reviewList = byId('review-moderation');
+  const reviewsError = byId('reviews-error');
+  const filterButtons = { all: byId('reviews-all'), hidden: byId('reviews-hidden') };
+  let reviewFilter = 'all';
+
+  function renderReviews(reviews) {
+    byId('empty-reviews').hidden = reviews.length !== 0;
+    reviewList.replaceChildren(...reviews.map(review => {
+      const date = new Date(review.updated_at.replace(' ', 'T') + 'Z')
+        .toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+      const toggle = el('button', { type: 'button', class: 'link-button', text: review.hidden ? 'Вернуть' : 'Скрыть' });
+      toggle.addEventListener('click', async () => {
+        try {
+          await api(`/admin/reviews/${review.album_id}/${review.user_id}`, { method: 'PUT', body: { hidden: !review.hidden } });
+          showToast(review.hidden ? 'Рецензия снова видна' : 'Рецензия скрыта');
+          loadReviews();
+        } catch (error) {
+          setStatus(reviewsError, error.message, true);
+        }
+      });
+      return el('li', { class: review.hidden ? 'message is-hidden' : 'message' },
+        el('p', { class: 'message-meta' }, el('strong', { text: review.author }),
+          ` · «${review.title}», ${review.artist} · ${date}` + (review.hidden ? ' · скрыта' : '')),
+        el('p', { text: review.text }),
+        el('div', { class: 'message-actions' }, toggle));
+    }));
+  }
+
+  async function loadReviews() {
+    try {
+      renderReviews(await api('/admin/reviews' + (reviewFilter === 'hidden' ? '?hidden=true' : '')));
+      setStatus(reviewsError, '');
+    } catch (error) {
+      setStatus(reviewsError, error.message, true);
+    }
+  }
+
+  for (const [key, button] of Object.entries(filterButtons)) {
+    button.addEventListener('click', () => {
+      reviewFilter = key;
+      Object.entries(filterButtons).forEach(([name, other]) => other.setAttribute('aria-pressed', String(name === key)));
+      loadReviews();
+    });
+  }
+
   renderList();
   loadMessages();
+  loadReviews();
 }

@@ -20,6 +20,51 @@ function fillAccount() {
   byId('user-since').textContent = 'На сайте с ' + since;
 }
 
+// Публичная полка: ссылка включается, обновляется и отключается здесь
+function initShelfSettings() {
+  const stateNode = byId('shelf-state');
+  const linkBox = byId('shelf-link-box');
+  const urlInput = byId('shelf-url');
+  const openButton = byId('shelf-open');
+  const renewButton = byId('shelf-renew');
+  const closeButton = byId('shelf-close');
+
+  function show(shelf) {
+    const enabled = Boolean(shelf.enabled);
+    linkBox.hidden = !enabled;
+    renewButton.hidden = !enabled;
+    closeButton.hidden = !enabled;
+    openButton.hidden = enabled;
+    setStatus(stateNode, enabled ? 'Полка открыта по ссылке.' : 'Полка закрыта: её никто не увидит.');
+    if (enabled) urlInput.value = new URL('shelf.html?t=' + encodeURIComponent(shelf.token), location.href).href;
+  }
+
+  async function run(method, message) {
+    try {
+      show(await api('/me/shelf', { method }));
+      if (message) showToast(message);
+    } catch (error) {
+      setStatus(stateNode, error.message, true);
+    }
+  }
+
+  openButton.addEventListener('click', () => run('POST', 'Полка открыта'));
+  renewButton.addEventListener('click', () => run('POST', 'Выпущена новая ссылка, старая больше не работает'));
+  closeButton.addEventListener('click', () => run('DELETE', 'Полка закрыта'));
+  byId('shelf-copy').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(urlInput.value);
+    } catch (error) {
+      urlInput.select();  // буфер недоступен: ссылка выделена, остаётся нажать Ctrl+C
+      showToast('Ссылка выделена, скопируйте её');
+      return;
+    }
+    showToast('Ссылка скопирована');
+  });
+
+  api('/me/shelf').then(show).catch(error => setStatus(stateNode, error.message, true));
+}
+
 export async function initCabinet() {
   if (!appState.user) {
     byId('cabinet-guest').hidden = false;
@@ -37,6 +82,8 @@ export async function initCabinet() {
       setStatus(errorNode, error.message, true);
     }
   });
+
+  initShelfSettings();
 
   const profileForm = byId('profile-form');
   profileForm.elements.name.value = appState.user.name;

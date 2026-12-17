@@ -76,7 +76,8 @@ def end_session(response: Response, db, token: str | None) -> None:
     if token:
         db.execute("DELETE FROM sessions WHERE token_hash = ?", (_token_hash(token),))
         db.commit()
-    response.delete_cookie(COOKIE_NAME)
+    # Флаги те же, что при установке: иначе браузер на HTTPS может не снести cookie
+    response.delete_cookie(COOKIE_NAME, httponly=True, samesite="lax", secure=COOKIE_SECURE)
 
 
 def is_admin(email: str) -> bool:

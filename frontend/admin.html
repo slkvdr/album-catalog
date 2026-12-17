@@ -31,6 +31,7 @@
       <div class="tabs" role="tablist" aria-label="Разделы управления">
         <button type="button" class="tab" role="tab" id="tab-albums" aria-selected="true" aria-controls="panel-albums">Альбомы</button>
         <button type="button" class="tab" role="tab" id="tab-messages" aria-selected="false" aria-controls="panel-messages" tabindex="-1">Сообщения <span class="tab-count" id="messages-count"></span></button>
+        <button type="button" class="tab" role="tab" id="tab-reviews" aria-selected="false" aria-controls="panel-reviews" tabindex="-1">Рецензии <span class="tab-count" id="reviews-count"></span></button>
       </div>
       <div class="admin-grid" role="tabpanel" id="panel-albums" aria-labelledby="tab-albums">
         <section class="admin-card" aria-labelledby="add-title">
@@ -80,7 +81,7 @@
               <p class="field-error" id="admin-mb-title-error"></p>
             </div>
             <div class="field">
-              <label for="admin-cover">Обложка: путь img/файл.jpg или ссылка (необязательно)</label>
+              <label for="admin-cover">Обложка: путь img/файл.jpg или ссылка https:// (необязательно)</label>
               <input type="text" id="admin-cover" name="cover" aria-describedby="admin-cover-error">
               <p class="field-error" id="admin-cover-error"></p>
             </div>
@@ -101,6 +102,15 @@
           <p class="form-status is-error" id="admin-error" role="alert"></p>
           <ul class="admin-list" id="admin-list"></ul>
         </section>
+      </div>
+      <div role="tabpanel" id="panel-reviews" aria-labelledby="tab-reviews" hidden>
+        <div class="results-tools">
+          <button type="button" class="chip" id="reviews-all" aria-pressed="true">Все</button>
+          <button type="button" class="chip" id="reviews-hidden" aria-pressed="false">Скрытые</button>
+        </div>
+        <p class="form-status is-error" id="reviews-error" role="alert"></p>
+        <p id="empty-reviews" hidden>Рецензий нет.</p>
+        <ul class="messages" id="review-moderation"></ul>
       </div>
       <div role="tabpanel" id="panel-messages" aria-labelledby="tab-messages" hidden>
         <p class="form-status is-error" id="messages-error" role="alert"></p>

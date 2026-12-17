@@ -12,8 +12,11 @@ CREATE TABLE IF NOT EXISTS users (
     name          TEXT NOT NULL,
     email         TEXT NOT NULL UNIQUE,
     password_hash TEXT NOT NULL,
-    created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+    created_at    TEXT NOT NULL DEFAULT (datetime('now')),
+    shelf_token   TEXT  -- секретная часть ссылки на публичную полку; NULL — полка закрыта
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_shelf_token ON users(shelf_token);
 
 CREATE TABLE IF NOT EXISTS albums (
     id          INTEGER PRIMARY KEY,
@@ -46,6 +49,7 @@ CREATE TABLE IF NOT EXISTS reviews (
     album_id   INTEGER NOT NULL REFERENCES albums(id) ON DELETE CASCADE,
     text       TEXT NOT NULL,
     updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    hidden     INTEGER NOT NULL DEFAULT 0,  -- 1 — рецензию скрыл администратор
     PRIMARY KEY (user_id, album_id)
 );
 
@@ -77,7 +81,7 @@ SELECT a.id, a.title, a.artist, a.year, a.genre, a.style, a.label, a.cover, a.de
        a.rating AS base_rating,
        (SELECT COUNT(l.rating) FROM library l WHERE l.album_id = a.id) AS votes,
        ROUND(COALESCE((SELECT AVG(l.rating) FROM library l WHERE l.album_id = a.id), a.rating), 1) AS rating,
-       (SELECT COUNT(*) FROM reviews r WHERE r.album_id = a.id) AS review_count
+       (SELECT COUNT(*) FROM reviews r WHERE r.album_id = a.id AND r.hidden = 0) AS review_count
 FROM albums a;
 """
 
@@ -88,7 +92,7 @@ def get_db():
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
     # LIKE в SQLite не различает регистр только у латиницы, поэтому для поиска по-русски нужна своя функция
-    connection.create_function("fold", 1, lambda value: value.casefold() if value else value)
+    connection.create_function("fold", 1, lambda value: value.casefold().replace("ё", "е") if value else value)
     try:
         yield connection
     finally:
@@ -101,6 +105,14 @@ def _upgrade(connection) -> int:
     albums_exist = connection.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'albums'").fetchone()
     if albums_exist and "tracks" not in [row[1] for row in connection.execute("PRAGMA table_info(albums)")]:
         connection.execute("ALTER TABLE albums ADD COLUMN tracks TEXT")  # база до появления ручных треклистов
+    # Колонки, добавленные позже: должны появиться до executescript, потому что на них ссылаются индекс и представление
+    for table, column, definition in (
+        ("users", "shelf_token", "TEXT"),
+        ("reviews", "hidden", "INTEGER NOT NULL DEFAULT 0"),
+    ):
+        exists = connection.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (table,)).fetchone()
+        if exists and column not in [row[1] for row in connection.execute(f"PRAGMA table_info({table})")]:
+            connection.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
     has_old_library = version < 2 and connection.execute(
         "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'library'"
     ).fetchone()
@@ -115,7 +127,7 @@ def _upgrade(connection) -> int:
         connection.execute("DROP TABLE library_old")
     if "favorite" not in [row[1] for row in connection.execute("PRAGMA table_info(library)")]:
         connection.execute("ALTER TABLE library ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0")  # база до появления «Любимого»
-    connection.execute("PRAGMA user_version = 4")
+    connection.execute("PRAGMA user_version = 5")
     return version
 
 

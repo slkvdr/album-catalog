@@ -29,7 +29,7 @@ export function initMyList() {
     recent: () => 0,
     rating: (a, b) => (b.entry.rating || 0) - (a.entry.rating || 0),
     year: (a, b) => b.album.year - a.album.year,
-    title: (a, b) => a.album.title.localeCompare(b.album.title)
+    title: (a, b) => a.album.title.localeCompare(b.album.title, 'ru')
   };
   const belongs = (entry, key) => key === 'all' || (key === 'favorite' ? Boolean(entry.favorite) : entry.status === key);
 

@@ -87,7 +87,10 @@ export function initReviews(album) {
       meta.append(' · ', stars);
     }
     meta.append(' · ' + date + (review.mine ? ' · ваша рецензия' : ''));
-    const item = el('li', { class: review.mine ? 'review mine' : 'review' }, meta, el('p', { text: review.text }));
+    const item = el('li', { class: (review.mine ? 'review mine' : 'review') + (review.hidden ? ' is-hidden' : '') }, meta, el('p', { text: review.text }));
+    if (review.hidden) {
+      item.append(el('p', { class: 'review-hidden-note', text: 'Администратор скрыл эту рецензию: её видите только вы.' }));
+    }
 
     if (review.mine) {
       const edit = el('button', { type: 'button', class: 'link-button', text: 'Изменить' });
@@ -111,7 +114,7 @@ export function initReviews(album) {
       return;
     }
     myReview = reviews.find(review => review.mine) || null;
-    summary.reviews = reviews.length;
+    summary.reviews = reviews.filter(review => !review.hidden).length;  // скрытые в счётчик не входят
     renderSummary();
 
     list.replaceChildren(...(reviews.length

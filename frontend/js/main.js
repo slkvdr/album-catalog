@@ -9,6 +9,7 @@ import { initAuthForms, initContactForm } from './forms.js';
 import { initHome } from './home.js';
 import { initMyList } from './my-list.js';
 import { appState } from './state.js';
+import { initShelf } from './shelf.js';
 import { initPasswordToggles, initTabs, initTheme, initToast, updateAuthLink } from './ui.js';
 import { byId, showBanner } from './utils.js';
 
@@ -16,7 +17,13 @@ import { byId, showBanner } from './utils.js';
 
 async function start() {
   initTheme();
-  await loadSession();
+  let sessionError = null;
+  try {
+    await loadSession();
+  } catch (error) {
+    // Сбой сети или сервера — не то же самое, что «гость»: показываем баннер
+    sessionError = error;
+  }
   updateAuthLink();
   initTabs();
   initToast();
@@ -25,7 +32,13 @@ async function start() {
   if (byId('contact-form')) initContactForm();
   if (byId('login-form')) initAuthForms();
 
-  const needsAlbums = ['featured', 'filters', 'album', 'rows', 'cabinet', 'admin-area'].some(id => byId(id));
+  if (sessionError) showBanner(sessionError.message);
+
+  // Каталог и публичная полка берут данные у сервера сами, весь список альбомов им не нужен
+  if (byId('filters')) initCatalog();
+  if (byId('shelf-page')) initShelf();
+
+  const needsAlbums = ['featured', 'album', 'rows', 'cabinet', 'admin-area'].some(id => byId(id));
   if (!needsAlbums) return;
 
   try {
@@ -36,7 +49,6 @@ async function start() {
   }
 
   if (byId('featured')) initHome();
-  if (byId('filters')) initCatalog();
   if (byId('album')) initAlbum();
   if (byId('rows')) initMyList();
   if (byId('cabinet')) initCabinet();

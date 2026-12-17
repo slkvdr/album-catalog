@@ -7,6 +7,9 @@ import { el, formatTime } from './utils.js';
 // Запросы идут через наш сервер (он обращается к iTunes и кэширует ответы)
 const ITUNES_URL = '/api/itunes';
 
+// Треклисты в браузере хранятся неделю (на сервере кэш — 30 дней)
+const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
 // Ошибка загрузки с причиной: 'network' (нет связи), 'limit' (источник ограничил запросы), 'not-found' (альбома нет в источнике)
 class SourceError extends Error {
   constructor(kind, message) {
@@ -61,10 +64,13 @@ async function fetchTracklist(album) {
     return { discs: [album.tracks.map(([title, time]) => ({ title, length: parseTime(time) }))], source: 'добавлено вручную' };
   }
 
-  const cacheKey = 'loop-tracks-v4-' + album.id;
+  const cacheKey = 'loop-tracks-v5-' + album.id;
   try {
     const cached = JSON.parse(localStorage.getItem(cacheKey));
-    if (cached) return { discs: cached, source: 'Apple iTunes' };
+    if (cached && Array.isArray(cached.discs) && Date.now() - cached.savedAt < CACHE_TTL_MS) {
+      return { discs: cached.discs, source: 'Apple iTunes' };
+    }
+    if (cached) localStorage.removeItem(cacheKey);
   } catch (error) {
     // нет кэша - загружаем заново
   }
@@ -97,7 +103,7 @@ async function fetchTracklist(album) {
   const result = discs.filter(Boolean);
 
   try {
-    localStorage.setItem(cacheKey, JSON.stringify(result));
+    localStorage.setItem(cacheKey, JSON.stringify({ savedAt: Date.now(), discs: result }));
   } catch (error) {
     // хранилище недоступно - работаем без кэша
   }

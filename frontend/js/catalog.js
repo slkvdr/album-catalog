@@ -1,10 +1,16 @@
-// Каталог: поиск, фильтры, сортировка
+// Каталог: поиск, фильтры, сортировка и страницы. Всё считает сервер (/api/catalog), в браузер приходит одна страница
 
-import { appState } from './state.js';
+import { api } from './api.js';
 import { renderCards } from './ui.js';
-import { byId, decadeOf, el, normalize, pluralAlbums } from './utils.js';
+import { byId, el, pluralAlbums } from './utils.js';
 
-// Каталог: поиск, фильтры, сортировка
+const PER_PAGE = 12;
+const SEARCH_DELAY_MS = 250;
+
+const sortNames = {
+  default: 'По умолчанию', title: 'По названию', 'year-asc': 'Сначала старые',
+  'year-desc': 'Сначала новые', rating: 'Сначала с высокой оценкой'
+};
 
 export function initCatalog() {
   const form = byId('filters');
@@ -14,32 +20,40 @@ export function initCatalog() {
   const info = byId('results-info');
   const emptyMessage = byId('empty-message');
   const resetButton = byId('reset-button');
+  const pager = byId('pager');
 
-  const state = { query: '', genre: 'all', decade: 'all', sort: 'default' };
+  const state = { query: '', genre: 'all', decade: 'all', sort: 'default', page: 1 };
 
   // Ссылки с главной открывают каталог сразу с фильтром: catalog.html?genre=...&decade=...&q=...
   const params = new URLSearchParams(location.search);
   state.genre = params.get('genre') || 'all';
-  state.decade = params.get('decade') || 'all';
+  state.decade = /^\d{4}$/.test(params.get('decade') || '') ? params.get('decade') : 'all';
   state.query = params.get('q') || '';
+  state.sort = params.get('sort') in sortNames ? params.get('sort') : 'default';
+  state.page = Math.max(1, Number(params.get('page')) || 1);
   searchInput.value = state.query;
 
-  const sorters = {
-    default: () => 0,
-    title: (a, b) => a.title.localeCompare(b.title, 'en', { sensitivity: 'base' }),
-    'year-asc': (a, b) => a.year - b.year || a.title.localeCompare(b.title),
-    'year-desc': (a, b) => b.year - a.year || a.title.localeCompare(b.title),
-    rating: (a, b) => b.rating - a.rating || a.title.localeCompare(b.title)
-  };
+  // Адрес страницы отражает фильтры, чтобы ссылкой можно было поделиться
+  function syncUrl() {
+    const next = new URLSearchParams();
+    if (state.query.trim()) next.set('q', state.query.trim());
+    if (state.genre !== 'all') next.set('genre', state.genre);
+    if (state.decade !== 'all') next.set('decade', state.decade);
+    if (state.sort !== 'default') next.set('sort', state.sort);
+    if (state.page > 1) next.set('page', String(state.page));
+    const text = next.toString();
+    history.replaceState(null, '', location.pathname + (text ? '?' + text : ''));
+  }
 
-  // Десятилетий немного, поэтому кнопки строятся сразу из каталога
+  // Десятилетий немного: кнопки строятся из списка, который отдаёт сервер
   function makeChips(container, key, options) {
     const buttons = options.map(({ value, label }) => {
       const button = el('button', { type: 'button', class: 'chip', text: label, 'aria-pressed': 'false' });
       button.dataset.value = String(value);
       button.addEventListener('click', () => {
         state[key] = String(value);
-        render();
+        state.page = 1;
+        refresh();
       });
       return button;
     });
@@ -47,7 +61,7 @@ export function initCatalog() {
     return () => buttons.forEach(button => button.setAttribute('aria-pressed', button.dataset.value === state[key]));
   }
 
-  // Жанры строятся из каталога. В ряду видны самые частые, остальные ищутся и выбираются в панели, которая открывается кнопкой «Все жанры»
+  // Жанры приходят с сервера. В ряду видны самые частые, остальные ищутся и выбираются в панели «Все жанры»
   function setupGenreFilter() {
     const chipBox = byId('genre-chips');
     const picker = byId('genre-picker');
@@ -55,22 +69,45 @@ export function initCatalog() {
     const list = byId('genre-list');
     const TOP = 5;
     const more = el('button', { type: 'button', class: 'chip chip-more', text: 'Все жанры', 'aria-expanded': 'false', 'aria-controls': 'genre-picker' });
-
-    function genreCounts() {
-      const counts = new Map();
-      for (const album of appState.albums) counts.set(album.genre, (counts.get(album.genre) || 0) + 1);
-      return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ru'));
-    }
+    let top = [];
+    let listRequest = 0;
+    let listTimer = 0;
 
     function choose(value) {
       state.genre = value;
+      state.page = 1;
       close();
-      render();
+      refresh();
+    }
+
+    async function loadList() {
+      const id = ++listRequest;
+      const query = new URLSearchParams({ q: searchBox.value.trim(), limit: '50' });
+      let data;
+      try {
+        data = await api('/genres?' + query);
+      } catch (error) {
+        if (id === listRequest) list.replaceChildren(el('li', { class: 'status', text: 'Не удалось загрузить жанры' }));
+        return;
+      }
+      if (id !== listRequest) return;
+      const rows = data.items.map(({ genre, count }) => {
+        const button = el('button', { type: 'button', class: 'genre-option', 'aria-current': String(state.genre === genre) },
+          el('span', { text: genre }), el('span', { class: 'genre-count', text: String(count) }));
+        button.addEventListener('click', () => choose(genre));
+        return el('li', {}, button);
+      });
+      if (!rows.length) rows.push(el('li', { class: 'status', text: 'Такого жанра нет' }));
+      else if (data.total > data.items.length) {
+        rows.push(el('li', { class: 'status', text: `Показаны ${data.items.length} из ${data.total}: уточните поиск` }));
+      }
+      list.replaceChildren(...rows);
     }
 
     function open() {
       picker.hidden = false;
       more.setAttribute('aria-expanded', 'true');
+      loadList();
       searchBox.focus();
     }
 
@@ -81,10 +118,9 @@ export function initCatalog() {
     }
 
     // Ряд кнопок: «Все», самые частые жанры и выбранный жанр, если он не входит в самые частые
-    function renderChips(genres) {
-      const top = genres.slice(0, TOP).map(([genre]) => genre);
-      const values = ['all', ...top];
-      if (state.genre !== 'all' && !top.includes(state.genre)) values.push(state.genre);
+    function sync() {
+      const values = ['all', ...top.map(item => item.genre)];
+      if (state.genre !== 'all' && !values.includes(state.genre)) values.push(state.genre);
       const chips = values.map(value => {
         const chip = el('button', { type: 'button', class: 'chip', text: value === 'all' ? 'Все' : value, 'aria-pressed': String(state.genre === value) });
         chip.addEventListener('click', () => choose(value));
@@ -93,28 +129,18 @@ export function initCatalog() {
       chipBox.replaceChildren(...chips, more);
     }
 
-    // Панель: все жанры с числом альбомов, поиск работает по мере ввода
-    function renderList(genres) {
-      const query = normalize(searchBox.value);
-      const found = genres.filter(([genre]) => normalize(genre).includes(query));
-      list.replaceChildren(...(found.length
-        ? found.map(([genre, count]) => {
-          const button = el('button', { type: 'button', class: 'genre-option', 'aria-current': String(state.genre === genre) },
-            el('span', { text: genre }), el('span', { class: 'genre-count', text: String(count) }));
-          button.addEventListener('click', () => choose(genre));
-          return el('li', {}, button);
-        })
-        : [el('li', { class: 'status', text: 'Такого жанра нет' })]));
-    }
-
-    function sync() {
-      const genres = genreCounts();
-      renderChips(genres);
-      renderList(genres);
-    }
+    api('/genres?limit=' + TOP).then(data => {
+      top = data.items;
+      sync();
+    }).catch(() => {
+      // без рядка частых жанров каталог работает: остаётся «Все» и панель
+    });
 
     more.addEventListener('click', () => (picker.hidden ? open() : close()));
-    searchBox.addEventListener('input', () => renderList(genreCounts()));
+    searchBox.addEventListener('input', () => {
+      clearTimeout(listTimer);
+      listTimer = setTimeout(loadList, 200);
+    });
     searchBox.addEventListener('keydown', event => {
       if (event.key !== 'Enter') return;
       event.preventDefault();
@@ -132,43 +158,86 @@ export function initCatalog() {
       if (!picker.hidden && !picker.contains(event.target) && !more.contains(event.target)) close();
     });
 
+    sync();
     return { sync, close };
   }
 
-  const decades = [...new Set(appState.albums.map(decadeOf))].sort();
-  const syncDecades = makeChips(byId('decade-chips'), 'decade',
-    [{ value: 'all', label: 'Любое' }, ...decades.map(decade => ({ value: decade, label: decade + '-е' }))]);
+  let syncDecades = () => {};
+  api('/decades').then(items => {
+    syncDecades = makeChips(byId('decade-chips'), 'decade',
+      [{ value: 'all', label: 'Любое' }, ...items.map(({ decade }) => ({ value: decade, label: decade + '-е' }))]);
+    syncDecades();
+  }).catch(() => {
+    // без десятилетий остальные фильтры работают
+  });
   const genreFilter = setupGenreFilter();
 
-  function render() {
-    const query = normalize(state.query);
-    const found = appState.albums
-      .filter(album => normalize(album.title + ' ' + album.artist).includes(query))
-      .filter(album => state.genre === 'all' || album.genre === state.genre)
-      .filter(album => state.decade === 'all' || decadeOf(album) === Number(state.decade))
-      .sort(sorters[state.sort]);
+  // Номер запроса: ответ устаревшего запроса (медленный, пришёл позже нового) выбрасывается
+  let requestId = 0;
 
-    genreFilter.sync();
-    syncDecades();
-    renderCards(grid, found);
-    info.textContent = 'Найдено: ' + pluralAlbums(found.length);
-    byId('sort-current').textContent = sortNames[state.sort];
-    sortButtons.forEach(button => button.setAttribute('aria-current', button.dataset.value === state.sort));
-    emptyMessage.hidden = found.length !== 0;
-    resetButton.hidden = !(state.query || state.genre !== 'all' || state.decade !== 'all' || state.sort !== 'default');
+  async function load() {
+    const id = ++requestId;
+    const query = new URLSearchParams({ sort: state.sort, page: String(state.page), per_page: String(PER_PAGE) });
+    if (state.query.trim()) query.set('q', state.query.trim());
+    if (state.genre !== 'all') query.set('genre', state.genre);
+    if (state.decade !== 'all') query.set('decade', state.decade);
+
+    grid.setAttribute('aria-busy', 'true');
+    let data;
+    try {
+      data = await api('/catalog?' + query);
+    } catch (error) {
+      if (id !== requestId) return;
+      grid.removeAttribute('aria-busy');
+      info.textContent = error.message;
+      return;
+    }
+    if (id !== requestId) return;
+    grid.removeAttribute('aria-busy');
+
+    state.page = data.page;
+    syncUrl();
+    renderCards(grid, data.items);
+    info.textContent = 'Найдено: ' + pluralAlbums(data.total);
+    emptyMessage.hidden = data.total !== 0;
+    renderPager(data);
   }
 
-  const sortNames = {
-    default: 'По умолчанию', title: 'По названию', 'year-asc': 'Сначала старые',
-    'year-desc': 'Сначала новые', rating: 'Сначала с высокой оценкой'
-  };
+  function renderPager({ page, pages }) {
+    pager.hidden = pages <= 1;
+    if (pages <= 1) return;
+    const go = target => {
+      state.page = target;
+      refresh();
+      byId('results-title').scrollIntoView({ block: 'start' });
+    };
+    const previous = el('button', { type: 'button', class: 'button-secondary', text: '← Назад' });
+    const next = el('button', { type: 'button', class: 'button-secondary', text: 'Вперёд →' });
+    previous.disabled = page <= 1;
+    next.disabled = page >= pages;
+    previous.addEventListener('click', () => go(page - 1));
+    next.addEventListener('click', () => go(page + 1));
+    pager.replaceChildren(previous, el('span', { class: 'pager-info', text: `Страница ${page} из ${pages}` }), next);
+  }
+
+  // Обновляет подсветку фильтров сразу, а список альбомов — когда придёт ответ сервера
+  function refresh() {
+    genreFilter.sync();
+    syncDecades();
+    byId('sort-current').textContent = sortNames[state.sort];
+    sortButtons.forEach(button => button.setAttribute('aria-current', button.dataset.value === state.sort));
+    resetButton.hidden = !(state.query.trim() || state.genre !== 'all' || state.decade !== 'all' || state.sort !== 'default');
+    load();
+  }
+
   const sortButtons = Object.entries(sortNames).map(([value, text]) => {
     const button = el('button', { type: 'button', class: 'menu-item', text });
     button.dataset.value = value;
     button.addEventListener('click', () => {
       state.sort = value;
+      state.page = 1;
       sortMenu.open = false;
-      render();
+      refresh();
     });
     return button;
   });
@@ -185,25 +254,32 @@ export function initCatalog() {
   });
 
   function resetAll() {
-    Object.assign(state, { query: '', genre: 'all', decade: 'all', sort: 'default' });
+    Object.assign(state, { query: '', genre: 'all', decade: 'all', sort: 'default', page: 1 });
     genreFilter.close();
     searchInput.value = '';
-    render();
+    refresh();
     searchInput.focus();
   }
 
-  // Поиск работает при вводе, кнопка «Найти» и Enter дают тот же результат
+  // Поиск работает при вводе с небольшой задержкой, чтобы не слать запрос на каждую букву; кнопка «Найти» и Enter ищут сразу
+  let searchTimer = 0;
   searchInput.addEventListener('input', () => {
-    state.query = searchInput.value;
-    render();
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      state.query = searchInput.value;
+      state.page = 1;
+      refresh();
+    }, SEARCH_DELAY_MS);
   });
   form.addEventListener('submit', event => {
     event.preventDefault();
+    clearTimeout(searchTimer);
     state.query = searchInput.value;
-    render();
+    state.page = 1;
+    refresh();
   });
   resetButton.addEventListener('click', resetAll);
   byId('empty-reset').addEventListener('click', resetAll);
 
-  render();
+  refresh();
 }

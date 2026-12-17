@@ -33,12 +33,14 @@ export async function api(path, { method = 'GET', body } = {}) {
   return data;
 }
 
+// 401 — это гость. Обрыв сети или 500 пробрасываем наверх: иначе человек с рабочей сессией увидит себя незалогиненным
 export async function loadSession() {
   try {
     appState.user = await api('/me');
     const items = await api('/library');
     appState.library = new Map(items.map(item => [item.album_id, item]));
   } catch (error) {
+    if (error.status !== 401) throw error;
     appState.user = null;
     appState.library = new Map();
   }

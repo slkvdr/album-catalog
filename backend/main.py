@@ -1,6 +1,8 @@
 """LOOP: сервер каталога музыкальных альбомов (FastAPI + SQLite)."""
 import json
+import math
 import re
+import secrets
 import sqlite3
 import urllib.error
 import urllib.parse
@@ -158,6 +160,12 @@ class LoginIn(BaseModel):
     def normalize_email(cls, value: str) -> str:
         return value.strip().lower()
 
+    @field_validator("password")
+    @classmethod
+    def check_login_password(cls, value: str) -> str:
+        # Пустой или гигантский пароль не доходит до Argon2
+        return check_password(value)
+
 
 FIELD_LIMITS = {"title": 120, "artist": 120, "genre": 40, "style": 60}
 
@@ -211,8 +219,9 @@ class AlbumIn(BaseModel):
         value = (value or "").strip()
         if not value:
             return None
-        if len(value) > 300 or not value.startswith(("img/", "http://", "https://")):
-            raise ValueError("Укажите путь вида img/файл.jpg или ссылку на изображение.")
+        local = value.startswith("img/") and ".." not in value and "\\" not in value
+        if len(value) > 300 or not (local or value.startswith("https://")):
+            raise ValueError("Укажите путь вида img/файл.jpg или ссылку https://…")
         return value
 
     @field_validator("description")
@@ -328,6 +337,51 @@ def change_password(data: PasswordIn, response: Response, user: CurrentUser, db:
     return {"ok": True}
 
 
+# Публичная полка «что послушал»: страница открывается по секретной ссылке, вход не нужен.
+# Наружу уходят только прослушанные альбомы, оценка и «любимое». Заметки, почта и номер пользователя не отдаются никогда.
+
+@app.get("/api/me/shelf")
+def get_my_shelf(user: CurrentUser, db: Db):
+    token = db.execute("SELECT shelf_token FROM users WHERE id = ?", (user["id"],)).fetchone()["shelf_token"]
+    return {"enabled": token is not None, "token": token}
+
+
+@app.post("/api/me/shelf")
+def open_my_shelf(user: CurrentUser, db: Db):
+    """Включает полку или выпускает новую ссылку: прежняя перестаёт работать"""
+    token = secrets.token_urlsafe(16)
+    db.execute("UPDATE users SET shelf_token = ? WHERE id = ?", (token, user["id"]))
+    db.commit()
+    return {"enabled": True, "token": token}
+
+
+@app.delete("/api/me/shelf")
+def close_my_shelf(user: CurrentUser, db: Db):
+    db.execute("UPDATE users SET shelf_token = NULL WHERE id = ?", (user["id"],))
+    db.commit()
+    return {"enabled": False, "token": None}
+
+
+@app.get("/api/shelf/{token}")
+def public_shelf(token: str, response: Response, db: Db):
+    owner = None
+    if 16 <= len(token) <= 64:
+        owner = db.execute("SELECT id, name FROM users WHERE shelf_token = ?", (token,)).fetchone()
+    if owner is None:
+        raise HTTPException(status_code=404, detail="Полка не найдена или закрыта владельцем")
+    rows = db.execute(
+        "SELECT a.id, a.title, a.artist, a.year, a.genre, a.style, a.cover, a.rating,"
+        " l.rating AS my_rating, l.favorite"
+        " FROM library l JOIN album_view a ON a.id = l.album_id"
+        " WHERE l.user_id = ? AND l.status = 'listened' ORDER BY l.added_at DESC, l.rowid DESC",
+        (owner["id"],),
+    ).fetchall()
+    response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return {"owner": owner["name"], "items": [{**dict(row), "favorite": bool(row["favorite"])} for row in rows]}
+
+
 # ---------- Каталог (открыт всем) ----------
 
 @app.get("/api/albums")
@@ -337,6 +391,66 @@ def list_albums(db: Db):
         " cover, description, mb_title, tracks FROM album_view ORDER BY id"
     ).fetchall()
     return [album_json(row) for row in rows]
+
+
+# Порядок сортировки берётся только из этого словаря: значение из запроса в SQL не подставляется
+CATALOG_SORTS = {
+    "default": "id",
+    "title": "fold(title), id",
+    "year-asc": "year, fold(title), id",
+    "year-desc": "year DESC, fold(title), id",
+    "rating": "rating DESC, fold(title), id",
+}
+MAX_SEARCH_WORDS = 8
+
+
+def like_pattern(text: str) -> str:
+    """Часть строки для LIKE: спецсимволы экранируются, регистр и «ё» не учитываются"""
+    escaped = text.casefold().replace("ё", "е").replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return "%" + escaped + "%"
+
+
+@app.get("/api/catalog")
+def catalog(
+    db: Db,
+    q: Annotated[str, Query(max_length=100)] = "",
+    genre: Annotated[str, Query(max_length=60)] = "",
+    decade: Annotated[int | None, Query(ge=1900, le=2100)] = None,
+    sort: Literal["default", "title", "year-asc", "year-desc", "rating"] = "default",
+    page: Annotated[int, Query(ge=1)] = 1,
+    per_page: Annotated[int, Query(ge=1, le=48)] = 12,
+):
+    """Страница каталога с поиском и фильтрами на сервере.
+    Поиск: все слова запроса должны встретиться в названии или у исполнителя, порядок слов любой."""
+    conditions, params = [], []
+    for word in q.split()[:MAX_SEARCH_WORDS]:
+        conditions.append("(fold(title) LIKE ? ESCAPE '\\' OR fold(artist) LIKE ? ESCAPE '\\')")
+        params += [like_pattern(word)] * 2
+    if genre:
+        conditions.append("genre = ?")
+        params.append(genre)
+    if decade is not None:
+        conditions.append("year >= ? AND year < ?")
+        params += [decade, decade + 10]
+    where = (" WHERE " + " AND ".join(conditions)) if conditions else ""
+
+    (total,) = db.execute("SELECT COUNT(*) FROM albums" + where, params).fetchone()
+    pages = max(1, math.ceil(total / per_page))
+    page = min(page, pages)  # страница за последней показывает последнюю
+    rows = db.execute(
+        "SELECT id, title, artist, year, genre, style, label, rating, base_rating, votes, review_count,"
+        " cover, description, mb_title, tracks FROM album_view" + where +
+        " ORDER BY " + CATALOG_SORTS[sort] + " LIMIT ? OFFSET ?",
+        [*params, per_page, (page - 1) * per_page],
+    ).fetchall()
+    return {"items": [album_json(row) for row in rows], "total": total, "page": page, "pages": pages, "per_page": per_page}
+
+
+@app.get("/api/decades")
+def list_decades(db: Db):
+    """Десятилетия, в которые выходили альбомы каталога, для фильтра"""
+    rows = db.execute("SELECT year / 10 * 10 AS decade, COUNT(*) AS n FROM albums GROUP BY decade ORDER BY decade").fetchall()
+    return [{"decade": row["decade"], "count": row["n"]} for row in rows]
 
 
 def fetch_album(db, album_id: int):
@@ -416,11 +530,13 @@ def album_ratings(album_id: int, db: Db):
 @app.get("/api/albums/{album_id}/reviews")
 def list_reviews(album_id: int, db: Db, user: OptionalUser):
     rows = db.execute(
-        "SELECT r.user_id, u.name AS author, r.text, r.updated_at, l.rating"
+        "SELECT r.user_id, u.name AS author, r.text, r.updated_at, r.hidden, l.rating"
         " FROM reviews r JOIN users u ON u.id = r.user_id"
         " LEFT JOIN library l ON l.user_id = r.user_id AND l.album_id = r.album_id"
-        " WHERE r.album_id = ? ORDER BY r.updated_at DESC, r.rowid DESC LIMIT 50",
-        (album_id,),
+        # скрытую администратором рецензию видит только её автор: остальным она не приходит вовсе
+        " WHERE r.album_id = ? AND (r.hidden = 0 OR r.user_id = ?)"
+        " ORDER BY r.updated_at DESC, r.rowid DESC LIMIT 50",
+        (album_id, user["id"] if user is not None else -1),
     ).fetchall()
     return [
         {
@@ -429,6 +545,7 @@ def list_reviews(album_id: int, db: Db, user: OptionalUser):
             "rating": row["rating"],
             "updated_at": row["updated_at"],
             "mine": user is not None and row["user_id"] == user["id"],
+            "hidden": bool(row["hidden"]),
         }
         for row in rows
     ]
@@ -454,10 +571,42 @@ def delete_review(album_id: int, user: CurrentUser, db: Db):
     return Response(status_code=204)
 
 
+# Модерация рецензий: скрытая рецензия не видна никому, кроме автора, и не входит в счётчик
+
+class ReviewHiddenIn(BaseModel):
+    hidden: bool
+
+
+@app.get("/api/admin/reviews")
+def admin_list_reviews(admin: Admin, db: Db, hidden: bool | None = None):
+    """Все рецензии для проверки, новые первыми; hidden=true покажет только скрытые"""
+    where, params = "", []
+    if hidden is not None:
+        where, params = " WHERE r.hidden = ?", [int(hidden)]
+    rows = db.execute(
+        "SELECT r.album_id, r.user_id, u.name AS author, a.title, a.artist, r.text, r.updated_at, r.hidden"
+        " FROM reviews r JOIN users u ON u.id = r.user_id JOIN albums a ON a.id = r.album_id"
+        + where + " ORDER BY r.updated_at DESC, r.rowid DESC LIMIT 200",
+        params,
+    ).fetchall()
+    return [{**dict(row), "hidden": bool(row["hidden"])} for row in rows]
+
+
+@app.put("/api/admin/reviews/{album_id}/{user_id}")
+def admin_set_review_hidden(album_id: int, user_id: int, data: ReviewHiddenIn, admin: Admin, db: Db):
+    cursor = db.execute(
+        "UPDATE reviews SET hidden = ? WHERE album_id = ? AND user_id = ?", (int(data.hidden), album_id, user_id)
+    )
+    db.commit()
+    if cursor.rowcount == 0:
+        raise HTTPException(status_code=404, detail="Рецензия не найдена")
+    return {"album_id": album_id, "user_id": user_id, "hidden": data.hidden}
+
+
 @app.get("/api/genres")
 def list_genres(db: Db, q: str = "", limit: int = Query(default=20, ge=1, le=50)):
     """Жанры с числом альбомов: самые частые первыми, поиск по части названия. Страница берёт их по мере надобности"""
-    escaped = q.strip().casefold().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    escaped = q.strip().casefold().replace("ё", "е").replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     pattern = "%" + escaped + "%"
     rows = db.execute(
         "SELECT genre, COUNT(*) AS n FROM albums WHERE fold(genre) LIKE ? ESCAPE '\\'"

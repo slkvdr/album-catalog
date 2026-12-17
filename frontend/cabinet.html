@@ -44,6 +44,21 @@
           <h2 id="stats-title">Статистика</h2>
           <ul class="stat-cards" id="stat-cards"></ul>
         </section>
+        <section class="settings-card" aria-labelledby="shelf-heading">
+          <h2 id="shelf-heading">Публичная полка</h2>
+          <p class="section-note">Страница со списком прослушанных альбомов и вашими оценками. Заметки в неё не попадают. Открыть её может любой, у кого есть ссылка; чтобы старая ссылка перестала работать, выпустите новую или закройте полку.</p>
+          <p class="form-status" id="shelf-state" role="status"></p>
+          <div class="shelf-link" id="shelf-link-box" hidden>
+            <label class="visually-hidden" for="shelf-url">Ссылка на полку</label>
+            <input type="text" id="shelf-url" readonly>
+            <button type="button" id="shelf-copy">Скопировать</button>
+          </div>
+          <div class="form-actions">
+            <button type="button" id="shelf-open">Открыть полку по ссылке</button>
+            <button type="button" class="button-secondary" id="shelf-renew" hidden>Новая ссылка</button>
+            <button type="button" class="button-secondary" id="shelf-close" hidden>Закрыть полку</button>
+          </div>
+        </section>
         <section class="settings-card" aria-labelledby="settings-title">
           <h2 id="settings-title">Настройки</h2>
           <div class="tabs" role="tablist" aria-label="Настройки аккаунта">

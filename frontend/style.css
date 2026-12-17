@@ -493,3 +493,18 @@ address { font-style: normal; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+/* Страницы каталога */
+.pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem 1.25rem; margin: 2rem 0 0; }
+.pager button:disabled { opacity: .45; cursor: not-allowed; }
+.pager-info { color: var(--muted); font-size: .95rem; }
+.grid[aria-busy="true"] { opacity: .55; transition: opacity .15s; }
+
+/* Публичная полка */
+.shelf-note { margin: .25rem 0 0; color: var(--accent-text); font-size: .82rem; }
+.shelf-link { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0; }
+.shelf-link input { flex: 1 1 16rem; min-width: 0; }
+
+/* Модерация рецензий */
+.review.is-hidden { opacity: .75; border-style: dashed; }
+.review-hidden-note { margin-top: .5rem; color: var(--muted); font-size: .85rem; }
+.message.is-hidden { opacity: .7; border-style: dashed; }
