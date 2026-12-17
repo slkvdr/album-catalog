@@ -20,46 +20,46 @@ function fillAccount() {
   byId('user-since').textContent = 'На сайте с ' + since;
 }
 
-// Публичная полка: ссылка включается, обновляется и отключается здесь
+// Моя полка: открыть, посмотреть, скопировать ссылку, закрыть
 function initShelfSettings() {
   const stateNode = byId('shelf-state');
-  const linkBox = byId('shelf-link-box');
-  const urlInput = byId('shelf-url');
   const openButton = byId('shelf-open');
-  const renewButton = byId('shelf-renew');
+  const viewLink = byId('shelf-view');
+  const copyButton = byId('shelf-copy');
   const closeButton = byId('shelf-close');
+  let link = '';
 
   function show(shelf) {
     const enabled = Boolean(shelf.enabled);
-    linkBox.hidden = !enabled;
-    renewButton.hidden = !enabled;
-    closeButton.hidden = !enabled;
     openButton.hidden = enabled;
-    setStatus(stateNode, enabled ? 'Полка открыта по ссылке.' : 'Полка закрыта: её никто не увидит.');
-    if (enabled) urlInput.value = new URL('shelf.html?t=' + encodeURIComponent(shelf.token), location.href).href;
+    viewLink.hidden = !enabled;
+    copyButton.hidden = !enabled;
+    closeButton.hidden = !enabled;
+    setStatus(stateNode, enabled ? 'Полка открыта: её видят все в разделе «Полки».' : 'Полка закрыта: другие её не видят.');
+    if (enabled) {
+      link = new URL('shelf.html?t=' + encodeURIComponent(shelf.token), location.href).href;
+      viewLink.setAttribute('href', link);
+    }
   }
 
   async function run(method, message) {
     try {
       show(await api('/me/shelf', { method }));
-      if (message) showToast(message);
+      showToast(message);
     } catch (error) {
       setStatus(stateNode, error.message, true);
     }
   }
 
   openButton.addEventListener('click', () => run('POST', 'Полка открыта'));
-  renewButton.addEventListener('click', () => run('POST', 'Выпущена новая ссылка, старая больше не работает'));
   closeButton.addEventListener('click', () => run('DELETE', 'Полка закрыта'));
-  byId('shelf-copy').addEventListener('click', async () => {
+  copyButton.addEventListener('click', async () => {
     try {
-      await navigator.clipboard.writeText(urlInput.value);
+      await navigator.clipboard.writeText(link);
+      showToast('Ссылка скопирована');
     } catch (error) {
-      urlInput.select();  // буфер недоступен: ссылка выделена, остаётся нажать Ctrl+C
-      showToast('Ссылка выделена, скопируйте её');
-      return;
+      showToast('Не удалось скопировать: откройте полку и возьмите ссылку из адресной строки');
     }
-    showToast('Ссылка скопирована');
   });
 
   api('/me/shelf').then(show).catch(error => setStatus(stateNode, error.message, true));

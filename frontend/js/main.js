@@ -10,6 +10,7 @@ import { initHome } from './home.js';
 import { initMyList } from './my-list.js';
 import { appState } from './state.js';
 import { initShelf } from './shelf.js';
+import { initShelves } from './shelves.js';
 import { initPasswordToggles, initTabs, initTheme, initToast, updateAuthLink } from './ui.js';
 import { byId, showBanner } from './utils.js';
 
@@ -37,6 +38,7 @@ async function start() {
   // Каталог и публичная полка берут данные у сервера сами, весь список альбомов им не нужен
   if (byId('filters')) initCatalog();
   if (byId('shelf-page')) initShelf();
+  if (byId('shelves-page')) initShelves();
 
   const needsAlbums = ['featured', 'album', 'rows', 'cabinet', 'admin-area'].some(id => byId(id));
   if (!needsAlbums) return;

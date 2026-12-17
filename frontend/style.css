@@ -501,10 +501,14 @@ address { font-style: normal; }
 
 /* Публичная полка */
 .shelf-note { margin: .25rem 0 0; color: var(--accent-text); font-size: .82rem; }
-.shelf-link { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0; }
-.shelf-link input { flex: 1 1 16rem; min-width: 0; }
 
 /* Модерация рецензий */
 .review.is-hidden { opacity: .75; border-style: dashed; }
 .review-hidden-note { margin-top: .5rem; color: var(--muted); font-size: .85rem; }
 .message.is-hidden { opacity: .7; border-style: dashed; }
+.status.is-error { color: var(--error); }
+.shelf-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .75rem; margin: 1rem 0 0; padding: 0; list-style: none; }
+.shelf-tile { display: block; padding: 1rem 1.1rem; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; color: inherit; text-decoration: none; }
+.shelf-tile:hover, .shelf-tile:focus-visible { border-color: var(--accent); }
+.shelf-tile strong { display: block; overflow-wrap: anywhere; }
+.shelf-tile span { color: var(--muted); font-size: .9rem; }

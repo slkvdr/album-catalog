@@ -337,7 +337,7 @@ def change_password(data: PasswordIn, response: Response, user: CurrentUser, db:
     return {"ok": True}
 
 
-# Публичная полка «что послушал»: страница открывается по секретной ссылке, вход не нужен.
+# Публичная полка «что послушал»: открытые полки перечислены в разделе «Полки», вход не нужен.
 # Наружу уходят только прослушанные альбомы, оценка и «любимое». Заметки, почта и номер пользователя не отдаются никогда.
 
 @app.get("/api/me/shelf")
@@ -348,10 +348,12 @@ def get_my_shelf(user: CurrentUser, db: Db):
 
 @app.post("/api/me/shelf")
 def open_my_shelf(user: CurrentUser, db: Db):
-    """Включает полку или выпускает новую ссылку: прежняя перестаёт работать"""
-    token = secrets.token_urlsafe(16)
-    db.execute("UPDATE users SET shelf_token = ? WHERE id = ?", (token, user["id"]))
-    db.commit()
+    """Открывает полку: она появляется в общем списке «Полки». Повторный вызов ничего не меняет"""
+    token = db.execute("SELECT shelf_token FROM users WHERE id = ?", (user["id"],)).fetchone()["shelf_token"]
+    if token is None:
+        token = secrets.token_urlsafe(16)
+        db.execute("UPDATE users SET shelf_token = ? WHERE id = ?", (token, user["id"]))
+        db.commit()
     return {"enabled": True, "token": token}
 
 
@@ -360,6 +362,17 @@ def close_my_shelf(user: CurrentUser, db: Db):
     db.execute("UPDATE users SET shelf_token = NULL WHERE id = ?", (user["id"],))
     db.commit()
     return {"enabled": False, "token": None}
+
+
+@app.get("/api/shelves")
+def list_shelves(db: Db):
+    """Общий список открытых полок: имя владельца и сколько альбомов он прослушал"""
+    rows = db.execute(
+        "SELECT u.name, u.shelf_token AS token, COUNT(l.album_id) AS listened"
+        " FROM users u LEFT JOIN library l ON l.user_id = u.id AND l.status = 'listened'"
+        " WHERE u.shelf_token IS NOT NULL GROUP BY u.id ORDER BY listened DESC, u.name LIMIT 100"
+    ).fetchall()
+    return [{"owner": row["name"], "token": row["token"], "listened": row["listened"]} for row in rows]
 
 
 @app.get("/api/shelf/{token}")
